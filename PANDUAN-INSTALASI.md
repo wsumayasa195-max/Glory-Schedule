@@ -1,4 +1,4 @@
-# Panduan Instalasi — Glory Schedule v1.8
+# Panduan Instalasi — Glory Schedule v1.10
 
 Aplikasi terdiri dari dua bagian: **backend** (Google Apps Script + Google Sheets) dan **frontend** (GitHub Pages, bisa dipasang sebagai aplikasi di HP/PWA).
 
@@ -33,8 +33,8 @@ Aplikasi terdiri dari dua bagian: **backend** (Google Apps Script + Google Sheet
 
 Peran: `ADMIN`, `KEPSEK`, `GURU` (RefID = ID guru), `SISWA` (RefID = ID rombel).
 
-### Memperbarui ke versi terbaru (v1.8)
-1. Tempel Kode.gs baru, tambahkan berkas `Notifikasi`, `CRM`, dan `Impor`, dan ganti `appsscript.json` (ada izin baru: kirim email dan trigger).
+### Memperbarui ke versi terbaru (v1.10)
+1. Tempel Kode.gs baru dan ganti isi berkas `Impor` (tambahkan juga `Notifikasi` dan `CRM` bila belum ada), dan ganti `appsscript.json` (ada izin baru: kirim email dan trigger).
 2. Jalankan **setupAppEnvironment** sekali lagi (menambah kolom `Hari` dan `Setelah` pada sheet `Slot` serta kolom `Jenis` pada sheet `Mapel`). Aman: data tidak berubah, hanya menambah sheet `KopGambar`, `Revisi`, `Pengaturan`, `Antrean`, `CRM_Kontak`, `BlastWA`, `HakAkses`, kolom `NoHP`/`Email` pada sheet `Guru`, dan memformat kolom nomor sebagai teks.
 3. **Deploy → Manage deployments → ✏️ → New version → Deploy**, lalu push frontend baru ke GitHub.
 
@@ -99,6 +99,37 @@ Upacara bukan jam pelajaran, jadi dibuat sebagai **Mapel berjenis Kegiatan**, la
 3. Pilih jam Sabtu yang diinginkan (waktu khusus Sabtu dapat diatur lewat tautan *ubah waktu jam ini khusus hari Sabtu*), lalu atur **Terapkan ke** — misalnya CERDAS hanya untuk semua kelas tingkat VII, dan SABTU untuk semua kelas. Guru pendamping dan ruang boleh dikosongkan.
 4. Nama kegiatan dapat disesuaikan di **Data Master → Mapel** (ID `SABTU` dan `CERDAS`), termasuk ejaannya. Bila pendamping harus dicek bentroknya, ubah kolom Jenis menjadi *Pelajaran*.
 
+### Beranda: profil, kalender, dan Jadwal Hari Ini
+Halaman **Beranda** kini memiliki panel di sisi kanan (di bawah konten pada layar kecil):
+- **Profil**: inisial, nama, peran, penanda *online*, dan dua kotak ringkasan sesuai peran. Guru melihat *Total Kelas* dan *Beban Jam / batas JP* (Kegiatan tidak dihitung); Siswa melihat kelasnya dan jumlah jam hari ini; Admin dan Kepala Sekolah melihat total rombel dan guru.
+- **Kalender** bulanan dengan tanggal hari ini disorot, serta tombol ‹ › untuk pindah bulan.
+- **Jadwal Hari Ini**: Guru melihat jam mengajarnya hari ini, Siswa melihat pelajaran kelasnya, Admin/Kepala Sekolah melihat ringkasan tiap jam (jumlah kelas yang sudah terisi) beserta istirahat. Jam yang sudah lewat diredupkan, jam yang sedang berlangsung diberi penanda *Sedang berlangsung*, dan jam berikutnya diberi penanda *Berikutnya • N mnt*; daftar menyegar sendiri tiap menit. Waktu mengikuti jam khusus per hari (mis. jam ke-9 hanya Senin). Pada hari Minggu tampil pesan tidak ada jadwal.
+Banner di atas Beranda kini dilengkapi ilustrasi. Pembaruan ini hanya pada frontend; backend tidak perlu diubah.
+
+### Impor data dari Excel (menu "Impor Excel")
+Mengisi Guru, Mapel, Ruang, Rombel, dan Slot Waktu sekaligus dari satu file, tanpa input satu per satu.
+1. Buka menu **Impor Excel** (atau tombol **⬆ Impor Excel** di Data Master) → **Unduh Template Excel**. Template berisi sheet *Guru, Mapel, Ruang, Rombel, Slot* beserta contoh baris dan sheet *Petunjuk*.
+2. Isi di Excel (satu baris = satu data, kolom **ID wajib**), simpan sebagai `.xlsx`. Nama sheet harus sesuai; sheet yang tidak diisi dilewati. Judul kolom dikenali otomatis (mis. *Kode* = ID, *Nama Guru*, *No HP*, *Jam Mulai*).
+3. **Pilih file Excel** → aplikasi menampilkan sheet dan jumlah baris yang terbaca. Centang sheet yang ingin diimpor → **Pratinjau** (tidak mengubah data): tabel *Baru / Diubah / Sama / Dilewati* dan daftar baris bermasalah beserta **nomor baris Excel** dan alasannya.
+4. Perbaiki di Excel bila perlu, lalu **Terapkan Impor**. Baris yang valid disimpan; baris bermasalah dilewati.
+Aturan yang berlaku otomatis: **sel kosong tidak menimpa data lama**; ID sama = diperbarui (bukan ganda); impor ulang file yang sama tidak mengubah apa pun. Nomor HP (0812…, 62812…, 812…) dinormalkan ke 08…, email dijadikan huruf kecil, jam `7:30`, `07:30:00`, atau format jam Excel diubah ke `07:30`, Hari `senin` menjadi `Senin`, Tingkat Rombel diturunkan dari ID (VII-A → VII) bila kosong, dan Jenis Mapel hanya *Pelajaran/Kegiatan*. Nomor HP atau email tidak valid dikosongkan dengan peringatan (baris tetap masuk). Maksimal 2000 baris per sheet. Hanya Admin (atau peran yang diberi hak Ubah pada Data Master) yang dapat mengimpor.
+Catatan: fitur membaca Excel memuat pustaka dari internet (cdnjs), jadi perangkat perlu terhubung internet saat mengimpor atau mengunduh template. Format `.csv` tidak didukung karena satu file hanya memuat satu tabel.
+
+### Tanda tangan dan cap sekolah
+Menu **Pengaturan → Tanda Tangan & Cap Sekolah** untuk mengunggah gambar **tanda tangan Kepala Sekolah (kiri)**, **tanda tangan Waka Kurikulum (kanan)**, dan **cap sekolah**. Untuk masing-masing gambar:
+- **Hapus latar belakang**: aktif secara bawaan. Warna latar (kertas putih/foto) menjadi transparan sehingga hasil cetak bersih dan hasilnya disimpan sebagai PNG. Atur **Kekuatan hapus latar** (0–100) dengan penggeser: naikkan bila masih ada sisa bayangan kertas, turunkan bila goresan tanda tangan ikut memudar. Matikan centang untuk memakai gambar apa adanya.
+- **Lebar (mm)**: ttd 10–80 mm, cap 15–60 mm.
+- **Cap**: pilih letaknya di tanda tangan Kepala Sekolah atau Waka, lalu **geser kiri/kanan** dan **atas/bawah** (mm) sampai menimpa tanda tangan seperti cap asli. Cap dicetak dengan efek tembus pandang agar tanda tangan di bawahnya tetap terlihat.
+- **Pratinjau** di bawah kotak unggah menampilkan hasil (latar kotak-kotak = bagian transparan) sebelum disimpan, lalu klik **Simpan Tanda Tangan & Cap**.
+Tips: unggah foto atau scan **asli** agar penggeser latar bisa dicoba berkali-kali; gambar yang sudah tersimpan tidak bisa diproses ulang tanpa diunggah lagi. Gunakan foto tanda tangan di kertas putih dengan pencahayaan merata. Gambar otomatis diperkecil agar ringan.
+
+### Judul cetak jadwal (semester dan tahun ajaran)
+Di **Pengaturan → Kop Sekolah & Penandatangan → C. Judul Cetak Jadwal** isi **Judul** (kosong = "JADWAL PELAJARAN"), pilih **Semester** (Ganjil/Genap), dan isi **Tahun ajaran** (format `2026 - 2027`). Hasil cetak/PDF Jadwal Umum, Guru, dan Kelas menampilkan, di bawah kop dan di tengah halaman:
+**JADWAL PELAJARAN SEMESTER GENAP**
+**TAHUN AJARAN 2026 - 2027**
+Judul yang sama menjadi dua baris pertama setelah kop pada unduhan Excel (CSV). Ganti semester dan tahun ajaran setiap pergantian semester; pratinjau di bawah kolom langsung menunjukkan hasilnya.
+Tata letak cetak: kertas **A4 landscape**; tabel yang lebar (mis. Jadwal Umum dengan 9 jam dan 2 istirahat) otomatis disesuaikan agar semua kolom muat dalam satu lebar halaman, dan baris judul kolom diulang pada tiap halaman.
+
 ### Kop sekolah, logo, dan tanda tangan
 Menu **Pengaturan → Kop Sekolah & Penandatangan** punya dua cara membuat kop untuk **Cetak / Simpan PDF**. Pilih satu lewat tombol *Jenis kop*:
 - **A. Gambar Kop Jadi** — unggah kop yang sudah dibuat (JPG/PNG, mis. dari Canva/Word). Gambar otomatis dioptimalkan di peramban (maks. ±1600 px). Atur **Lebar (mm)** 50–277 dan **Tinggi (mm)**. Dengan *Kunci rasio* aktif, tinggi dihitung otomatis dari lebar agar gambar tidak gepeng; matikan bila ingin tinggi manual (5–150 mm). Lebar 277 mm = selebar kertas A4 landscape setelah margin.
@@ -118,7 +149,7 @@ Catatan:
 ls            # Windows PowerShell: dir  → harus ada index.html
 git init
 git add .
-git commit -m "Glory Schedule v1.8"
+git commit -m "Glory Schedule v1.10"
 git branch -M main
 git remote add origin https://github.com/USERNAME/NAMA-REPO.git
 git push -u origin main
