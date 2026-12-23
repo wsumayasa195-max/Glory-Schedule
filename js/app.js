@@ -106,24 +106,36 @@ function shell() {
 }
 
 // ---------- grid ----------
+function barisMingguan() {            // baris tabel mingguan: jam berurutan; istirahat diletakkan sesuai 'Setelah' (posisinya boleh berbeda antar hari)
+  const all = S.m.Slot || [], jamIds = [...new Set(all.filter(x => x.Tipe !== 'Istirahat').map(x => String(x.ID)))].sort((a, b) => a - b), bm = new Map();
+  all.filter(x => x.Tipe === 'Istirahat').forEach(x => { const k = x.ID + '|' + x.Setelah; if (!bm.has(k)) bm.set(k, { t: 'ist', ID: x.ID, Setelah: String(x.Setelah) }); });
+  const bl = [...bm.values()].sort((a, b) => String(a.ID).localeCompare(String(b.ID), 'id', { numeric: true })), out = [];
+  jamIds.forEach(j => { out.push({ t: 'jam', ID: j }); bl.filter(b => b.Setelah === j).forEach(b => out.push(b)); });
+  return out.concat(bl.filter(b => !jamIds.includes(b.Setelah)));
+}
+function petaSlot() { const perJam = {}, perIst = {}; HARI.forEach(d => { perJam[d] = {}; perIst[d] = {}; slotDay(d).forEach(x => { if (x.Tipe === 'Istirahat') perIst[d][x.ID + '|' + x.Setelah] = x; else perJam[d][x.ID] = x; }); }); return { perJam, perIst }; }
+const samaWaktu = a => a.every(x => x.Mulai === a[0].Mulai && x.Selesai === a[0].Selesai), nomorIst = id => String(id).replace(/\D/g, '') || id;
 function gridMingguan(f, v, edit, mode) {
   if (!v) return '<p class="sub">Belum ada data untuk dipilih.</p>';
-  const per = {}; HARI.forEach(d => { per[d] = {}; slotDay(d).forEach(x => per[d][x.ID] = x); });
+  const { perJam, perIst } = petaSlot();
   let h = '<div class="tw"><table class="grid"><thead><tr><th>Jam</th>' + HARI.map(x => `<th>${x}</th>`).join('') + '</tr></thead><tbody>';
-  slotDay(null).forEach(s => {
-    if (s.Tipe === 'Istirahat') {
-      const ds = HARI.map(d => per[d][s.ID]), sama = ds.every(x => x && x.Mulai === s.Mulai && x.Selesai === s.Selesai);
-      h += `<tr class="brk"><td><b>${esc(s.Mulai)}–${esc(s.Selesai)}</b></td>` + (sama ? `<td colspan="${HARI.length}"><div class="band">${esc(labIst(s))}</div></td>` : ds.map(x => `<td><div class="band">${x ? esc(x.Mulai + '–' + x.Selesai) : '–'}</div></td>`).join('')) + '</tr>';
+  barisMingguan().forEach(b => {
+    if (b.t === 'ist') {
+      const k = b.ID + '|' + b.Setelah, ds = HARI.map(d => perIst[d][k]), ada = ds.filter(Boolean), seragam = ada.length > 0 && samaWaktu(ada), lab = 'Istirahat ' + nomorIst(b.ID);
+      h += `<tr class="brk"><td><b>${esc(lab)}</b><br><span class="sub">${seragam ? esc(ada[0].Mulai + '–' + ada[0].Selesai) : 'waktu per hari'}</span></td>` +
+        (seragam && ada.length === HARI.length ? `<td colspan="${HARI.length}"><div class="band ist"><b>${esc(lab)} (${mnt(ada[0].Selesai) - mnt(ada[0].Mulai)} menit)</b> ${esc(ada[0].Mulai)}–${esc(ada[0].Selesai)}</div></td>`
+          : ds.map(x => x ? `<td><div class="band ist"><b>${esc(lab)}</b><br>${esc(x.Mulai)}–${esc(x.Selesai)}</div></td>` : '<td><div class="cell tutup">–</div></td>').join('')) + '</tr>';
       return;
     }
-    h += `<tr><td><b>Jam ${esc(s.ID)}</b><br><span class="sub">${esc(s.Mulai)}–${esc(s.Selesai)}</span></td>`;
-    HARI.forEach(d => {
-      const sd = per[d][s.ID], r = cari(d, s.ID, f, v), tag = edit ? 'button' : 'div', at = edit ? ` data-h="${d}" data-j="${esc(s.ID)}"` : '';
+    const ds = HARI.map(d => perJam[d][b.ID]), ada = ds.filter(Boolean), seragam = !ada.length || samaWaktu(ada);
+    h += `<tr><td><b>Jam ${esc(b.ID)}</b><br><span class="sub">${ada.length ? (seragam ? esc(ada[0].Mulai + '–' + ada[0].Selesai) : 'waktu per hari') : ''}</span></td>`;
+    HARI.forEach((d, i) => {
+      const sd = ds[i], r = cari(d, b.ID, f, v), tag = edit ? 'button' : 'div', at = edit ? ` data-h="${d}" data-j="${esc(b.ID)}"` : '';
       if (!sd && !r) { h += '<td><div class="cell tutup">–</div></td>'; return; }
-      const beda = sd && (sd.Mulai !== s.Mulai || sd.Selesai !== s.Selesai) ? `<br><span class="pill info">${esc(sd.Mulai)}–${esc(sd.Selesai)}</span>` : '';
-      if (!r) { h += `<td><${tag} class="cell kosong"${at}>${edit ? '＋' : 'Kosong'}${beda}</${tag}></td>`; return; }
+      const wkt = sd && !seragam ? `<br><span class="pill info">${esc(sd.Mulai)}–${esc(sd.Selesai)}</span>` : '';      // waktu tampil di SETIAP sel bila antar hari berbeda
+      if (!r) { h += `<td><${tag} class="cell kosong"${at}>${edit ? '＋' : 'Kosong'}${wkt}</${tag}></td>`; return; }
       const l2x = [mode === 'guru' ? nm('Rombel', r.RombelID, 'ID') : (r.GuruID ? nm('Guru', r.GuruID) : ''), r.RuangID ? nm('Ruang', r.RuangID) : ''].filter(Boolean).join(' • ');
-      h += `<td><${tag} class="cell ${warna(r.MapelID)}"${at}><b>${esc(nm('Mapel', r.MapelID))}</b><span>${esc(l2x) || '&nbsp;'}</span>${beda}${r.Status === 'Draf' ? '<br><span class="pill">Draf</span>' : ''}</${tag}></td>`;
+      h += `<td><${tag} class="cell ${warna(r.MapelID)}"${at}><b>${esc(nm('Mapel', r.MapelID))}</b><span>${esc(l2x) || '&nbsp;'}</span>${wkt}${r.Status === 'Draf' ? '<br><span class="pill">Draf</span>' : ''}</${tag}></td>`;
     });
     h += '</tr>';
   });
@@ -143,10 +155,14 @@ function unduhCSV(nama, rows) {
   a.download = nama.replace(/[^\w-]+/g, '_') + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
 function dataGrid(f, v, mode) {
-  const per = {}; HARI.forEach(d => { per[d] = {}; slotDay(d).forEach(x => per[d][x.ID] = x); });
-  return [['Jam'].concat(HARI)].concat(slotDay(null).map(s => s.Tipe === 'Istirahat' ? [labIst(s) + ' ' + s.Mulai + '-' + s.Selesai].concat(HARI.map(() => 'Istirahat'))
-    : ['Jam ' + s.ID + ' (' + s.Mulai + '-' + s.Selesai + ')'].concat(HARI.map(d => { const r = cari(d, s.ID, f, v);
-      return r ? [nm('Mapel', r.MapelID), [mode === 'guru' ? nm('Rombel', r.RombelID, 'ID') : (r.GuruID ? nm('Guru', r.GuruID) : '')].filter(Boolean).join('')].filter(Boolean).join(' — ') + (r.RuangID ? ' (' + nm('Ruang', r.RuangID) + ')' : '') : (per[d][s.ID] ? '' : '—'); }))));
+  const { perJam, perIst } = petaSlot();
+  return [['Jam'].concat(HARI)].concat(barisMingguan().map(b => {
+    if (b.t === 'ist') { const k = b.ID + '|' + b.Setelah, ds = HARI.map(d => perIst[d][k]), ada = ds.filter(Boolean);
+      return ['Istirahat ' + nomorIst(b.ID) + (ada.length ? ' (' + (mnt(ada[0].Selesai) - mnt(ada[0].Mulai)) + ' menit)' : '')].concat(ds.map(x => x ? 'Istirahat ' + x.Mulai + '-' + x.Selesai : '')); }
+    const ds = HARI.map(d => perJam[d][b.ID]), ada = ds.filter(Boolean), seragam = !ada.length || samaWaktu(ada);
+    return ['Jam ' + b.ID + (ada.length ? (seragam ? ' (' + ada[0].Mulai + '-' + ada[0].Selesai + ')' : ' (waktu per hari)') : '')].concat(HARI.map((d, i) => { const r = cari(d, b.ID, f, v), sd = ds[i], wk = sd && !seragam ? ' [' + sd.Mulai + '-' + sd.Selesai + ']' : '';
+      return r ? [nm('Mapel', r.MapelID), [mode === 'guru' ? nm('Rombel', r.RombelID, 'ID') : (r.GuruID ? nm('Guru', r.GuruID) : '')].filter(Boolean).join('')].filter(Boolean).join(' — ') + (r.RuangID ? ' (' + nm('Ruang', r.RuangID) + ')' : '') + wk : (sd ? wk.trim() : '—'); }));
+  }));
 }
 const TOMBOL = '<div class="bar"><button class="btn" data-dl>⬇ Unduh Excel (CSV)</button><button class="btn" data-pr>🖨 Cetak / Simpan PDF</button></div>';
 function bindUnduh(nama, rowsFn) { const d = document.querySelector('[data-dl]'), p = document.querySelector('[data-pr]'); if (d) d.onclick = () => unduhCSV(nama(), denganKop(rowsFn(), nama().replace(/_/g, ' '))); if (p) p.onclick = () => window.print(); }
@@ -293,7 +309,7 @@ async function umum() {
   const rb = (S.m.Rombel || []).filter(x => S.tk === 'Semua' || x.Tingkat === S.tk);
   let h = `<div class="card">${kopHtml()}${judulHtml()}<h2>Jadwal Umum — ${esc(S.hari)}</h2><p class="pt">Tingkat ${esc(S.tk)}</p>${TOMBOL}<div class="bar" style="margin-top:12px"><div class="tabs">${tkList.map(t => `<button data-tk="${t}" class="${S.tk === t ? 'on' : ''}">${t}</button>`).join('')}</div>
   <div class="tabs">${HARI.map(d => `<button data-hr="${d}" class="${S.hari === d ? 'on' : ''}">${d}</button>`).join('')}</div></div><div class="tw"><table class="grid"><thead><tr><th>Kelas</th>${cols.map(x => ist(x) ? `<th>Istirahat<br><span class="sub">${esc(x.Mulai)}</span></th>` : `<th>Jam ${esc(x.ID)}<br><span class="sub">${esc(x.Mulai)}</span></th>`).join('')}</tr></thead><tbody>`;
-  rb.forEach(x => { h += `<tr><td><b>${esc(x.ID)}</b></td>` + cols.map(c => { if (ist(c)) return `<td><div class="band" title="${esc(c.Mulai)}–${esc(c.Selesai)}">Istirahat</div></td>`; const r = cari(S.hari, c.ID, 'RombelID', x.ID);
+  rb.forEach(x => { h += `<tr><td><b>${esc(x.ID)}</b></td>` + cols.map(c => { if (ist(c)) return `<td><div class="band ist" title="${esc(c.Mulai)}–${esc(c.Selesai)}"><b>Istirahat</b><br>${esc(c.Mulai)}–${esc(c.Selesai)}</div></td>`; const r = cari(S.hari, c.ID, 'RombelID', x.ID);
     return r ? `<td><div class="cell ${warna(r.MapelID)}"><b>${esc(nm('Mapel', r.MapelID))}</b><span>${esc(r.GuruID ? nm('Guru', r.GuruID).split(',')[0] : '')}</span></div></td>` : '<td><div class="cell kosong">–</div></td>'; }).join('') + '</tr>'; });
   $('#pg').innerHTML = h + '</tbody></table></div>' + ttdHtml() + '</div>';
   document.querySelectorAll('[data-tk]').forEach(b => b.onclick = () => { S.tk = b.dataset.tk; shell(); });
@@ -350,6 +366,15 @@ function modalSlot(h, j) {
   $('#fb').onclick = () => el.remove();
   if (cur.ID) $('#fk').onclick = () => kirim({ kosongkan: true });
 }
+function ringkasSlotHtml() {               // cek cepat: urutan jam & istirahat TIAP HARI hasil pengaturan Slot, plus peringatan bila posisi istirahat berbeda
+  const pos = {}, warn = [];
+  HARI.forEach(d => slotDay(d).filter(q => q.Tipe === 'Istirahat').forEach(q => { const o = (pos[q.ID] = pos[q.ID] || {}), k = String(q.Setelah); (o[k] = o[k] || []).push(d); }));
+  Object.keys(pos).forEach(id => { const ks = Object.keys(pos[id]), n = nomorIst(id), ada = ks.reduce((a, k) => a + pos[id][k].length, 0);
+    if (ks.length > 1) warn.push(['bad', `Istirahat ${n} berada di posisi berbeda: ` + ks.map(k => `setelah jam ${k} (${pos[id][k].join(', ')})`).join(' • ') + '. Samakan kolom Setelah agar sama di semua hari.']);
+    if (ada < HARI.length) warn.push(['info', `Istirahat ${n} tidak ada pada: ${HARI.filter(d => !ks.some(k => pos[id][k].includes(d))).join(', ')}.`]); });
+  const baris = HARI.map(d => `<tr><td><b>${d}</b></td><td><div class="chips">${slotDay(d).map(q => q.Tipe === 'Istirahat' ? `<span class="chip brk" title="${esc(q.Mulai)}–${esc(q.Selesai)}"><b>Istirahat ${esc(nomorIst(q.ID))}</b><small>${esc(q.Mulai)}–${esc(q.Selesai)}</small></span>` : `<span class="chip"><b>Jam ${esc(q.ID)}</b><small>${esc(q.Mulai)}–${esc(q.Selesai)}</small></span>`).join('') || '<span class="sub">belum ada jam</span>'}</div></td></tr>`).join('');
+  return `<details class="rs" open><summary><b>Ringkasan jam per hari</b> <span class="sub">— hasil pengaturan di bawah, urut seperti tampil di jadwal</span></summary>${warn.map(w => `<div class="pill ${w[0]}" style="display:block;margin:6px 0;white-space:normal;border-radius:10px">${w[0] === 'bad' ? '⚠ ' : 'ℹ '}${esc(w[1])}</div>`).join('')}<div class="tw"><table><tbody>${baris}</tbody></table></div></details>`;
+}
 function master() {
   const t = S.tab, F = FIELDS[t], rid = r => r.ID + (t === 'Slot' ? '|' + (r.Hari || 'Semua') : '');
   const rows = (S.m[t] || []).slice(); if (t === 'Slot') rows.sort((a, b) => (a.Tipe === 'Istirahat') - (b.Tipe === 'Istirahat') || String(a.ID).localeCompare(String(b.ID), 'id', { numeric: true }) || (a.Hari || 'Semua').localeCompare(b.Hari || 'Semua'));
@@ -358,6 +383,7 @@ function master() {
   <div class="tabs">${Object.keys(FIELDS).map(k => `<button data-t="${k}" class="${t === k ? 'on' : ''}">${k}</button>`).join('')}</div>
   ${t === 'Mapel' ? '<p class="sub" style="margin-bottom:10px"><b>Jenis Kegiatan</b> (mis. Upacara Bendera, Ekskul): guru dan ruang opsional, tidak ikut deteksi bentrok maupun hitungan beban mengajar, dan bisa diterapkan ke semua kelas sekaligus dari Editor Jadwal.' + (ub('master') ? ' <button class="btn" id="kbw">＋ Tambahkan Kegiatan Bawaan</button>' : '') + '</p>' : ''}
   ${t === 'Slot' ? '<p class="sub" style="margin-bottom:10px"><b>Jam pelajaran:</b> Tipe Belajar, ID = nomor jam (mis. 9). <b>Khusus satu hari:</b> isi kolom Hari (mis. Senin untuk jam ke-9; kosong/Semua = berlaku setiap hari). <b>Istirahat:</b> Tipe Istirahat, ID bebas (mis. IST1), kolom Setelah = jam ke-berapa istirahat dimulai.</p>' : ''}
+  ${t === 'Slot' ? ringkasSlotHtml() : ''}
   <div class="tw"><table><thead><tr>${F.map(f => `<th>${f}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r => `<tr>${F.map(f => `<td>${esc(tampil(r, f))}</td>`).join('')}<td style="white-space:nowrap">${ub('master') ? `<button class="btn" data-e="${esc(rid(r))}">Ubah</button> <button class="btn d" data-x="${esc(rid(r))}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="sub">Belum ada data.</td></tr>'}</tbody></table></div></div>`;
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { S.tab = b.dataset.t; master(); });
   if ($('#goimp')) $('#goimp').onclick = () => { S.page = 'impor'; shell(); };

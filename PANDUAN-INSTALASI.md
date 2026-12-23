@@ -1,4 +1,4 @@
-# Panduan Instalasi — Glory Schedule v1.10
+# Panduan Instalasi — Glory Schedule v1.11
 
 Aplikasi terdiri dari dua bagian: **backend** (Google Apps Script + Google Sheets) dan **frontend** (GitHub Pages, bisa dipasang sebagai aplikasi di HP/PWA).
 
@@ -33,7 +33,7 @@ Aplikasi terdiri dari dua bagian: **backend** (Google Apps Script + Google Sheet
 
 Peran: `ADMIN`, `KEPSEK`, `GURU` (RefID = ID guru), `SISWA` (RefID = ID rombel).
 
-### Memperbarui ke versi terbaru (v1.10)
+### Memperbarui ke versi terbaru (v1.11)
 1. Tempel Kode.gs baru dan ganti isi berkas `Impor` (tambahkan juga `Notifikasi` dan `CRM` bila belum ada), dan ganti `appsscript.json` (ada izin baru: kirim email dan trigger).
 2. Jalankan **setupAppEnvironment** sekali lagi (menambah kolom `Hari` dan `Setelah` pada sheet `Slot` serta kolom `Jenis` pada sheet `Mapel`). Aman: data tidak berubah, hanya menambah sheet `KopGambar`, `Revisi`, `Pengaturan`, `Antrean`, `CRM_Kontak`, `BlastWA`, `HakAkses`, kolom `NoHP`/`Email` pada sheet `Guru`, dan memformat kolom nomor sebagai teks.
 3. **Deploy → Manage deployments → ✏️ → New version → Deploy**, lalu push frontend baru ke GitHub.
@@ -81,6 +81,12 @@ Daftar jam diatur di **Data Master → Slot Waktu** (atau tombol **⏱ Atur Jam 
 1. **Jam pelajaran umum**: Tipe `Belajar`, ID = nomor jam (1, 2, 3, …), kolom **Hari** = `Semua`.
 2. **Jam khusus satu hari**: isi kolom **Hari**. Contoh *Senin jam ke-9*: ID `9`, Mulai `14:00`, Selesai `14:45`, Tipe `Belajar`, Hari `Senin`. Jam ini hanya muncul dan hanya bisa diisi pada hari Senin; hari lain bertanda – dan server menolak bila dipaksa. Anda juga bisa memberi **waktu berbeda** pada satu hari dengan menambah baris dengan ID yang sama dan Hari tertentu (mis. jam 1 Senin 07:00–08:00 untuk upacara bendera; hari lain tetap memakai waktu umum). Baris seperti ini ditandai label waktu kecil pada selnya.
 3. **Istirahat**: Tipe `Istirahat`, ID bebas (mis. `IST1`, `IST2`), kolom **Setelah** = jam ke-berapa istirahat dimulai. Contoh: *Istirahat 1* → Mulai `09:15`, Selesai `09:35`, Setelah `3`; *Istirahat 2* → Mulai `11:50`, Selesai `12:30`, Setelah `6`. Istirahat tampil sebagai baris tersendiri (dengan durasi otomatis) di Editor, Jadwal Umum/Guru/Kelas, cetak PDF, dan unduhan Excel. Hari yang waktunya berbeda ditampilkan per hari.
+**Tampilan di jadwal mingguan (Editor, Jadwal Guru, Jadwal Kelas):**
+- Istirahat tampil sebagai baris berwarna **amber** dengan tulisan **"Istirahat 1"** / **"Istirahat 2"** dan waktunya (bila seragam di semua hari: satu pita penuh dengan durasi, mis. *Istirahat 1 (20 menit)*).
+- Jika waktu istirahat berbeda antar hari, tiap hari menampilkan **"Istirahat N" + waktunya sendiri**. Jika **posisinya** berbeda (mis. Senin setelah jam 3 tetapi hari lain setelah jam 4), muncul **dua baris** pada posisi masing-masing dan hari yang tidak memakainya bertanda –, sehingga perbedaannya terlihat jelas.
+- Jam pelajaran yang waktunya berbeda antar hari ditandai **"waktu per hari"** di kolom pertama dan **setiap sel menampilkan waktunya sendiri**; bila waktunya sama di semua hari, waktu cukup di kolom pertama.
+- Cetak/PDF memaksa warna latar tercetak (pita istirahat dan sel berwarna) walaupun opsi "Grafis latar belakang" di dialog cetak tidak dicentang.
+**Memeriksa pengaturan:** di **Data Master → Slot** terdapat kotak **Ringkasan jam per hari** yang menampilkan urutan jam dan istirahat tiap hari persis seperti yang akan tampil, beserta peringatan bila posisi Istirahat berbeda antar hari (mis. *"Istirahat 1 berada di posisi berbeda: setelah jam 3 (Senin) • setelah jam 4 (Selasa, Rabu, …)"*). Untuk menyamakan, ubah kolom **Setelah** pada baris istirahat yang berbeda (Ubah) menjadi nilai yang sama, mis. Istirahat 1 → `3` dan Istirahat 2 → `6` untuk semua hari; hapus baris istirahat khusus hari yang tidak diperlukan.
 Untuk instalasi lama, tambahkan baris-baris di atas lewat tombol **＋ Tambah** pada tab Slot; kolom Hari dan Setelah dibuat otomatis oleh `setupAppEnvironment`. Instalasi baru sudah berisi jam ke-9 Senin, dua istirahat, dan contoh kegiatan. Untuk **upacara bendera** lihat bagian *Kegiatan* di bawah (jangan membuat upacara di tabel Slot, tabel itu hanya untuk nomor jam dan waktu).
 Jam yang masih dipakai jadwal tidak bisa dihapus sebelum slot jadwalnya dikosongkan.
 
@@ -149,7 +155,7 @@ Catatan:
 ls            # Windows PowerShell: dir  → harus ada index.html
 git init
 git add .
-git commit -m "Glory Schedule v1.10"
+git commit -m "Glory Schedule v1.11"
 git branch -M main
 git remote add origin https://github.com/USERNAME/NAMA-REPO.git
 git push -u origin main
