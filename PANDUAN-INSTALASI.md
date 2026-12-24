@@ -1,4 +1,4 @@
-# Panduan Instalasi — Glory Schedule v1.11
+# Panduan Instalasi — Glory Schedule v1.12
 
 Aplikasi terdiri dari dua bagian: **backend** (Google Apps Script + Google Sheets) dan **frontend** (GitHub Pages, bisa dipasang sebagai aplikasi di HP/PWA).
 
@@ -33,7 +33,7 @@ Aplikasi terdiri dari dua bagian: **backend** (Google Apps Script + Google Sheet
 
 Peran: `ADMIN`, `KEPSEK`, `GURU` (RefID = ID guru), `SISWA` (RefID = ID rombel).
 
-### Memperbarui ke versi terbaru (v1.11)
+### Memperbarui ke versi terbaru (v1.12)
 1. Tempel Kode.gs baru dan ganti isi berkas `Impor` (tambahkan juga `Notifikasi` dan `CRM` bila belum ada), dan ganti `appsscript.json` (ada izin baru: kirim email dan trigger).
 2. Jalankan **setupAppEnvironment** sekali lagi (menambah kolom `Hari` dan `Setelah` pada sheet `Slot` serta kolom `Jenis` pada sheet `Mapel`). Aman: data tidak berubah, hanya menambah sheet `KopGambar`, `Revisi`, `Pengaturan`, `Antrean`, `CRM_Kontak`, `BlastWA`, `HakAkses`, kolom `NoHP`/`Email` pada sheet `Guru`, dan memformat kolom nomor sebagai teks.
 3. **Deploy → Manage deployments → ✏️ → New version → Deploy**, lalu push frontend baru ke GitHub.
@@ -105,6 +105,18 @@ Upacara bukan jam pelajaran, jadi dibuat sebagai **Mapel berjenis Kegiatan**, la
 3. Pilih jam Sabtu yang diinginkan (waktu khusus Sabtu dapat diatur lewat tautan *ubah waktu jam ini khusus hari Sabtu*), lalu atur **Terapkan ke** — misalnya CERDAS hanya untuk semua kelas tingkat VII, dan SABTU untuk semua kelas. Guru pendamping dan ruang boleh dikosongkan.
 4. Nama kegiatan dapat disesuaikan di **Data Master → Mapel** (ID `SABTU` dan `CERDAS`), termasuk ejaannya. Bila pendamping harus dicek bentroknya, ubah kolom Jenis menjadi *Pelajaran*.
 
+### PJOK dan mapel yang diajar beberapa kelas bersamaan
+Secara bawaan satu guru atau satu ruang hanya boleh untuk satu kelas pada satu jam. Untuk mapel seperti **Pendidikan Jasmani, Olahraga, dan Kesehatan** yang gurunya mengajar 2 kelas atau lebih di jam yang sama (mis. Jam 1–3) dan memakai ruang yang sama (Lapangan), atur **Maks. kelas bersamaan** pada mapel tersebut:
+1. **Cara tercepat — dari Editor Jadwal:** klik sel jadwal, pilih mapel PJOK. Di bawah Guru dan Ruang muncul **"Kelas bersamaan untuk mapel ini"**. Pilih 2–6, lalu **Simpan pengaturan mapel**.
+2. **Otomatis saat ditolak:** bila jadwal ditolak karena "Guru … sudah bertugas di VII-A pada jam yang sama", muncul tombol **"Izinkan sampai N kelas bersamaan & simpan ulang"**. Satu klik mengubah pengaturan mapel dan langsung menyimpan jadwalnya.
+3. **Lewat Data Master → Mapel:** kolom **Maks Kelas Bersamaan** (1 = normal). Bisa juga diisi lewat Excel (kolom `MaksKelas`). Instalasi baru sudah memiliki mapel PJOK dengan batas 3.
+Aturan yang berlaku:
+- Guru **dan** ruang yang sama boleh dipakai beberapa kelas pada jam yang sama **hanya untuk mapel itu**, dan **sampai batas** yang Anda tetapkan. Kelas melebihi batas ditolak dengan pesan yang menyebut kelas yang sudah terisi.
+- Mapel lain tetap tidak boleh memakai guru atau ruang yang sama pada jam itu (guru tidak bisa mengajar dua mapel berbeda sekaligus, dan Lapangan yang dipakai PJOK tidak bisa dipakai mapel lain).
+- **Beban jam guru** menghitung jam bersamaan **sekali**: PJOK 2 kelas × 3 jam dihitung 3 JP, bukan 6 JP (berlaku juga di Rekap Beban dan Beranda). Batas JP guru tetap berlaku.
+- **Jadwal Guru**, Excel/PDF, dan Jadwal Hari Ini menampilkan kelas bersamaan dalam satu sel, mis. **"VII-A + VII-B • Lapangan"** dengan penanda "2 kelas bersamaan". Jadwal Kelas dan Jadwal Umum tetap menampilkan per kelas.
+Pembaruan ini mengubah backend: tempel `Kode.gs` dan `Impor.gs` yang baru, jalankan `setupAppEnvironment` sekali (menambah kolom `MaksKelas` pada sheet `Mapel`), lalu Deploy → New version dan push frontend. Setelah itu atur PJOK ke 2–3 lewat langkah di atas.
+
 ### Beranda: profil, kalender, dan Jadwal Hari Ini
 Halaman **Beranda** kini memiliki panel di sisi kanan (di bawah konten pada layar kecil):
 - **Profil**: inisial, nama, peran, penanda *online*, dan dua kotak ringkasan sesuai peran. Guru melihat *Total Kelas* dan *Beban Jam / batas JP* (Kegiatan tidak dihitung); Siswa melihat kelasnya dan jumlah jam hari ini; Admin dan Kepala Sekolah melihat total rombel dan guru.
@@ -155,7 +167,7 @@ Catatan:
 ls            # Windows PowerShell: dir  → harus ada index.html
 git init
 git add .
-git commit -m "Glory Schedule v1.11"
+git commit -m "Glory Schedule v1.12"
 git branch -M main
 git remote add origin https://github.com/USERNAME/NAMA-REPO.git
 git push -u origin main
