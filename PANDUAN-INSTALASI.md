@@ -1,4 +1,4 @@
-# Panduan Instalasi — Glory Schedule v1.14
+# Panduan Instalasi — Glory Schedule v1.15
 
 Aplikasi terdiri dari dua bagian: **backend** (Google Apps Script + Google Sheets) dan **frontend** (GitHub Pages, bisa dipasang sebagai aplikasi di HP/PWA).
 
@@ -33,7 +33,7 @@ Aplikasi terdiri dari dua bagian: **backend** (Google Apps Script + Google Sheet
 
 Peran: `ADMIN`, `KEPSEK`, `GURU` (RefID = ID guru), `SISWA` (RefID = ID rombel).
 
-### Memperbarui ke versi terbaru (v1.14)
+### Memperbarui ke versi terbaru (v1.15)
 1. Tempel Kode.gs baru dan ganti isi berkas `Impor` (tambahkan juga `Notifikasi` dan `CRM` bila belum ada), dan ganti `appsscript.json` (ada izin baru: kirim email dan trigger).
 2. Jalankan **setupAppEnvironment** sekali lagi (menambah kolom `Hari` dan `Setelah` pada sheet `Slot` serta kolom `Jenis` pada sheet `Mapel`). Aman: data tidak berubah, hanya menambah sheet `KopGambar`, `Revisi`, `Pengaturan`, `Antrean`, `CRM_Kontak`, `BlastWA`, `HakAkses`, kolom `NoHP`/`Email` pada sheet `Guru`, dan memformat kolom nomor sebagai teks.
 3. **Deploy → Manage deployments → ✏️ → New version → Deploy**, lalu push frontend baru ke GitHub.
@@ -167,7 +167,7 @@ Catatan:
 ls            # Windows PowerShell: dir  → harus ada index.html
 git init
 git add .
-git commit -m "Glory Schedule v1.14"
+git commit -m "Glory Schedule v1.15"
 git branch -M main
 git remote add origin https://github.com/USERNAME/NAMA-REPO.git
 git push -u origin main

@@ -131,3 +131,6 @@ button.cell{cursor:pointer}button.cell:hover{border-color:var(--p)}
  .mx td.mc b{font-size:6.5px}.mx td.mc b.pj{font-size:5.5px}.mx td.mc i{font-size:5.5px}.mx .wk span{font-size:5px}
  .leg{font-size:7.5px;gap:8px;margin-top:6px}.leg .lg{column-count:3}
 }
+
+.rek{margin-top:10px;border:1px solid #cfd3ff;border-radius:12px;padding:10px 12px;background:#FAFBFF}.rek small{display:block;color:var(--tx2);margin:8px 0 4px;font-size:12px}
+.rchips{display:flex;flex-wrap:wrap;gap:6px}.rchip{border:1px solid #cfd3ff;background:#EEF0FF;color:#2935B2;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;line-height:1.25;text-align:left}.rchip:hover{background:#dfe2ff}.rchip small{display:block;margin:0;font-size:10px;font-weight:400;color:var(--tx2)}

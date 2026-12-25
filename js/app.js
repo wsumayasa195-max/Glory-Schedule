@@ -379,6 +379,37 @@ function editor() {
   if ($('#aj')) $('#aj').onclick = () => { S.tab = 'Slot'; S.page = 'master'; shell(); };
   document.querySelectorAll('button.cell').forEach(b => b.onclick = () => modalSlot(b.dataset.h, b.dataset.j));
 }
+// ---------- Rekomendasi saat bentrok: jam kosong yang aman, guru lain yang bebas, ruang lain yang bebas ----------
+function bebasPada(baris, kunci, val, m, mx) {          // guru/ruang val masih bisa dipakai pada baris-baris jam yang sama? (aturan kelas bersamaan ikut dihitung)
+  const b = baris.filter(x => x[kunci] === val);
+  return !b.length || (mx > 1 && b.every(x => x.MapelID === m) && b.length + 1 <= mx);
+}
+function rekomendasi(rb, h0, j0, m, g, r, msg) {
+  const mp = (S.m.Mapel || []).find(x => x.ID === m) || {}, mx = Math.max(1, Math.min(6, parseInt(mp.MaksKelas, 10) || 1));
+  const pada = (h, j) => S.j.filter(x => x.Hari === h && String(x.Jam) === String(j) && x.RombelID !== rb), idx = h => (HARI.indexOf(h) - HARI.indexOf(h0) + HARI.length) % HARI.length;
+  const jam = [];
+  HARI.forEach(h => slotDay(h).filter(q => q.Tipe !== 'Istirahat').forEach(q => {
+    if (S.j.some(x => x.Hari === h && String(x.Jam) === String(q.ID) && x.RombelID === rb)) return;                    // sel kelas ini sudah terisi
+    const b = pada(h, q.ID); if ((g && !bebasPada(b, 'GuruID', g, m, mx)) || (r && !bebasPada(b, 'RuangID', r, m, mx))) return;
+    jam.push({ hari: h, jam: q.ID, Mulai: q.Mulai, Selesai: q.Selesai });
+  }));
+  jam.sort((a, b) => idx(a.hari) - idx(b.hari) || (a.hari === h0 ? Math.abs(a.jam - j0) - Math.abs(b.jam - j0) : a.jam - b.jam));
+  const bg = pada(h0, j0), nmM = nm('Mapel', m).toLowerCase();
+  const mengampu = x => { const gm = String(x.Mapel || '').toLowerCase().trim(); return S.j.some(q => q.GuruID === x.ID && q.MapelID === m) || (gm.length >= 4 && (nmM.includes(gm) || gm.includes(nmM))); };
+  return { batas: /Melebihi batas/.test(msg), jam: jam.slice(0, 12), jamTotal: jam.length,
+    guru: /Guru .* sudah|mapel lain/.test(msg) ? (S.m.Guru || []).filter(x => x.ID !== g && x.Status !== 'Mutasi' && mengampu(x) && bebasPada(bg, 'GuruID', x.ID, m, mx)).slice(0, 8) : [],
+    ruang: /Ruang .* sudah/.test(msg) ? (S.m.Ruang || []).filter(x => x.ID !== r && bebasPada(bg, 'RuangID', x.ID, m, mx)).sort((a, b) => ((b.Jenis === (((S.m.Ruang || []).find(q => q.ID === r) || {}).Jenis)) - (a.Jenis === (((S.m.Ruang || []).find(q => q.ID === r) || {}).Jenis)))).slice(0, 8) : [] };
+}
+function rekomHtml(rb, h0, j0, m, g, r, msg) {
+  const R = rekomendasi(rb, h0, j0, m, g, r, msg); if (R.batas) return '';
+  const chip = (a, d, t, sub) => `<button type="button" class="rchip" ${a}="${esc(d)}">${t}${sub ? ` <small>${sub}</small>` : ''}</button>`;
+  let o = '<div class="rek"><b>Rekomendasi agar tidak bentrok</b>';
+  o += `<small>Jam kosong yang aman untuk ${esc(rb)} (guru & ruang bebas) — klik untuk langsung mengisi:</small>` + (R.jam.length ? `<div class="rchips">${R.jam.map(q => `<button type="button" class="rchip" data-rh="${q.hari}" data-rj="${esc(q.jam)}">${q.hari} • Jam ${esc(q.jam)} <small>${esc(q.Mulai)}–${esc(q.Selesai)}</small></button>`).join('')}</div>${R.jamTotal > R.jam.length ? `<span class="sub">dan ${R.jamTotal - R.jam.length} jam lainnya</span>` : ''}`
+    : '<div class="sub">Tidak ada jam kosong yang aman pada minggu ini. Coba ganti guru atau ruang, atau tambah jam di Data Master → Slot.</div>');
+  if (R.guru.length) o += `<small>Guru lain yang bebas pada ${esc(h0)} jam ${esc(j0)} dan mengampu mapel ini — klik untuk memakai &amp; menyimpan:</small><div class="rchips">${R.guru.map(x => chip('data-rg', x.ID, esc(x.Nama), esc(x.Mapel || ''))).join('')}</div>`;
+  if (R.ruang.length) o += `<small>Ruang lain yang kosong pada jam ini — klik untuk memakai &amp; menyimpan:</small><div class="rchips">${R.ruang.map(x => chip('data-rr', x.ID, esc(x.Nama), esc(x.Jenis || ''))).join('')}</div>`;
+  return o + '</div>';
+}
 const BAWAAN = [['UPC', 'Upacara Bendera'], ['SNM', 'Senam Pagi'], ['LIT', 'Literasi'], ['PRM', 'Pramuka'], ['EKS', 'Ekstrakurikuler'], ['KBK', 'Kerja Bakti'], ['SABTU', 'SABTU (Sarapan Bersama Teman Dan Guru)'], ['CERDAS', 'CERDAS (Cerita Digital Anak Sempatik)']];
 function modalSlot(h, j, st) {
   st = st || {};
@@ -418,11 +449,15 @@ function modalSlot(h, j, st) {
       let k = `<div class="err">⚠ ${esc(x.message)}</div>`;
       if (x.saran) k += master ? `<div class="err" style="background:#EEF0FF;color:#2935B2">Guru yang sama mengajar beberapa kelas pada jam yang sama (mis. PJOK)? <button class="btn p" id="gz" type="button">Izinkan sampai ${x.saran.maks} kelas bersamaan & simpan ulang</button></div>`
         : '<div class="err" style="background:#EEF0FF;color:#2935B2">Minta Admin menaikkan "Maks. kelas bersamaan" untuk mapel ini di Data Master → Mapel.</div>';
+      if (x.code === 409) k += rekomHtml(rb, h, j, $('#fm').value, $('#fg').value, $('#fr').value, x.message);
       $('#fe').innerHTML = k;
+      document.querySelectorAll('#fe [data-rh]').forEach(b => b.onclick = () => kirim({ hari: b.dataset.rh, jam: b.dataset.rj }));
+      document.querySelectorAll('#fe [data-rg]').forEach(b => b.onclick = () => { $('#fg').value = b.dataset.rg; kirim({}); });
+      document.querySelectorAll('#fe [data-rr]').forEach(b => b.onclick = () => { $('#fr').value = b.dataset.rr; kirim({}); });
       if ($('#gz')) $('#gz').onclick = async () => { if (await simpanMaks(x.saran.mapelId, x.saran.maks)) kirim(extra); };
       return;
     }
-    el.remove(); toast(x.message); const jj = await api('jadwal.get'); if (jj.success) { S.j = jj.data.jadwal; S.terbit = jj.data.terbit; } shell(); };
+    el.remove(); toast(x.message + (extra.hari ? ' (' + extra.hari + ' jam ' + extra.jam + ')' : '')); const jj = await api('jadwal.get'); if (jj.success) { S.j = jj.data.jadwal; S.terbit = jj.data.terbit; } shell(); };
   $('#fs').onclick = () => kirim({});
   $('#fb').onclick = () => el.remove();
   if (cur.ID) $('#fk').onclick = () => kirim({ kosongkan: true });
