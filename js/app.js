@@ -5,7 +5,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], SEMUA = ['ADMIN', 'KEPSEK', 'GURU', 'SISWA'];
 const MENU = [['beranda', 'Beranda', 'home', null], ['umum', 'Jadwal Umum', 'cols', 'jadwal'], ['guru', 'Jadwal Guru', 'user', 'jadwalGuru'], ['kelas', 'Jadwal Kelas', 'cap', 'jadwal'],
   ['editor', 'Editor Jadwal', 'pen', 'editor'], ['master', 'Data Master', 'db', 'master'], ['impor', 'Impor Excel', 'up', 'master'], ['revisi', 'Revisi Cepat', 'rev', 'revisi'], ['rekap', 'Rekap Beban', 'bar', 'rekap'],
-  ['crm', 'CRM & Blast', 'users', 'crm'], ['notif', 'Notifikasi', 'msg', 'notif'], ['set', 'Pengaturan', 'cog', '#admin']];
+  ['crm', 'CRM & Blast', 'users', 'crm'], ['notif', 'Notifikasi', 'msg', 'notif'], ['pengguna', 'Pengguna & Login', 'key', '#admin'], ['set', 'Pengaturan', 'cog', '#admin']];
 // Ikon garis gaya Lucide (20px, stroke 1.75) — pengganti emoji agar sesuai desain referensi
 const ICO = {
   cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>',
@@ -24,6 +24,7 @@ const ICO = {
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
   up: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+  key: '<path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
   ok: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/>'
 };
 function ico(n) { return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n] || ''}</svg>`; }
@@ -31,7 +32,7 @@ function ico(n) { return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke
 const bisa = m => !m[3] || (m[3] === '#admin' ? S.me.role === 'ADMIN' : !!((S.akses[m[3]] || {}).lihat));
 const ub = f => !!((S.akses[f] || {}).ubah);
 const FIELDS = { Guru: ['ID', 'Nama', 'Mapel', 'BatasJam', 'Status', 'NoHP', 'Email'], Mapel: ['ID', 'Nama', 'Tingkat', 'JamPerMinggu', 'RuangKhusus', 'Jenis', 'MaksKelas'],
-  Ruang: ['ID', 'Nama', 'Jenis', 'Kapasitas'], Rombel: ['ID', 'Tingkat', 'WaliKelas'], Slot: ['ID', 'Mulai', 'Selesai', 'Tipe', 'Hari', 'Setelah'] };
+  Ruang: ['ID', 'Nama', 'Jenis', 'Kapasitas'], Rombel: ['ID', 'Tingkat', 'WaliKelas', 'RuangID'], Slot: ['ID', 'Mulai', 'Selesai', 'Tipe', 'Hari', 'Setelah'] };
 const S = { token: '', me: null, m: null, j: [], page: 'beranda', sel: {}, tab: 'Guru', hari: 'Senin', akses: {}, kop: {}, um: 'hari', tk: 'Semua', ct: 'kontak', cr: { cari: '', segmen: '', halaman: 1 }, pilih: {} };
 try { S.token = localStorage.getItem('gs_token') || ''; } catch (e) {}
 
@@ -102,7 +103,7 @@ function shell() {
   $('#out').onclick = $('#out2').onclick = () => keluar();
   $('#bell').onclick = () => toast(draf ? 'Jadwal masih berstatus draf. Terbitkan agar terlihat oleh guru dan siswa.' : 'Tidak ada notifikasi baru.');
   document.querySelectorAll('[data-p]').forEach(a => a.onclick = () => { S.page = a.dataset.p; shell(); });
-  ({ beranda, umum, guru, kelas, editor, master, impor, rekap, revisi, notif, crm, set: pengaturan }[S.page] || beranda)();
+  ({ beranda, umum, guru, kelas, editor, master, impor, rekap, revisi, notif, crm, pengguna, set: pengaturan }[S.page] || beranda)();
 }
 
 // ---------- grid ----------
@@ -375,10 +376,18 @@ async function kelas() {
   bindUnduh(() => 'Jadwal_Kelas_' + S.sel.rombel, () => dataGrid('RombelID', S.sel.rombel, 'kelas'));
 }
 function editor() {
-  $('#pg').innerHTML = `<div class="card"><h2>Editor Jadwal</h2><p class="sub">Klik sel untuk mengisi. Bentrok guru, ruang, dan batas jam ditolak otomatis. Sel bertanda – berarti jam itu tidak ada pada hari tersebut.</p>${ub('master') ? '<div class="bar"><button class="btn" id="aj">⏱ Atur Jam & Istirahat</button></div>' : ''}${pilih('Kelas', 'rombel', S.m.Rombel || [], x => x.ID)}${gridMingguan('RombelID', S.sel.rombel, ub('editor'), 'kelas')}</div>`; bindSel();
+  $('#pg').innerHTML = `<div class="card"><h2>Editor Jadwal</h2><p class="sub">Klik sel untuk mengisi. Bentrok guru, ruang, dan batas jam ditolak otomatis. Sel bertanda – berarti jam itu tidak ada pada hari tersebut.</p><div class="bar">${ub('master') ? '<button class="btn" id="aj">⏱ Atur Jam & Istirahat</button>' : ''}${ub('editor') ? '<button class="btn" id="rr">Periksa & Rapikan Ruang</button>' : ''}</div>${pilih('Kelas', 'rombel', S.m.Rombel || [], x => x.ID)}${gridMingguan('RombelID', S.sel.rombel, ub('editor'), 'kelas')}</div>`; bindSel();
+  if ($('#rr')) $('#rr').onclick = rapikanRuang;
   if ($('#aj')) $('#aj').onclick = () => { S.tab = 'Slot'; S.page = 'master'; shell(); };
   document.querySelectorAll('button.cell').forEach(b => b.onclick = () => modalSlot(b.dataset.h, b.dataset.j));
 }
+function ruangInduk(rb) {                 // ruang kelas tetap rombel: kolom RuangID di Data Master → Rombel, atau ditebak dari nama ruang ("Ruang Kelas VII-D")
+  const r = (S.m.Rombel || []).find(x => x.ID === rb) || {}, ruang = S.m.Ruang || [];
+  if (r.RuangID && ruang.some(x => x.ID === r.RuangID)) return r.RuangID;
+  const re = new RegExp('(^|[^A-Za-z0-9])' + String(rb).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^A-Za-z0-9])', 'i'), c = ruang.filter(x => re.test(x.Nama) || re.test(x.ID));
+  return c.length === 1 ? c[0].ID : '';
+}
+const pemilikRuang = id => (S.m.Rombel || []).filter(x => ruangInduk(x.ID) === id).map(x => x.ID);
 // ---------- Rekomendasi saat bentrok: jam kosong yang aman, guru lain yang bebas, ruang lain yang bebas ----------
 function bebasPada(baris, kunci, val, m, mx) {          // guru/ruang val masih bisa dipakai pada baris-baris jam yang sama? (aturan kelas bersamaan ikut dihitung)
   const b = baris.filter(x => x[kunci] === val);
@@ -398,7 +407,7 @@ function rekomendasi(rb, h0, j0, m, g, r, msg) {
   const mengampu = x => { const gm = String(x.Mapel || '').toLowerCase().trim(); return S.j.some(q => q.GuruID === x.ID && q.MapelID === m) || (gm.length >= 4 && (nmM.includes(gm) || gm.includes(nmM))); };
   return { batas: /Melebihi batas/.test(msg), jam: jam.slice(0, 12), jamTotal: jam.length,
     guru: /Guru .* sudah|mapel lain/.test(msg) ? (S.m.Guru || []).filter(x => x.ID !== g && x.Status !== 'Mutasi' && mengampu(x) && bebasPada(bg, 'GuruID', x.ID, m, mx)).slice(0, 8) : [],
-    ruang: /Ruang .* sudah/.test(msg) ? (S.m.Ruang || []).filter(x => x.ID !== r && bebasPada(bg, 'RuangID', x.ID, m, mx)).sort((a, b) => ((b.Jenis === (((S.m.Ruang || []).find(q => q.ID === r) || {}).Jenis)) - (a.Jenis === (((S.m.Ruang || []).find(q => q.ID === r) || {}).Jenis)))).slice(0, 8) : [] };
+    ruang: /Ruang .* sudah/.test(msg) ? (S.m.Ruang || []).filter(x => x.ID !== r && !pemilikRuang(x.ID).some(id => id !== rb) && bebasPada(bg, 'RuangID', x.ID, m, mx)).sort((a, b) => ((b.Jenis === (((S.m.Ruang || []).find(q => q.ID === r) || {}).Jenis)) - (a.Jenis === (((S.m.Ruang || []).find(q => q.ID === r) || {}).Jenis)))).slice(0, 8) : [] };
 }
 function rekomHtml(rb, h0, j0, m, g, r, msg) {
   const R = rekomendasi(rb, h0, j0, m, g, r, msg); if (R.batas) return '';
@@ -407,16 +416,27 @@ function rekomHtml(rb, h0, j0, m, g, r, msg) {
   o += `<small>Jam kosong yang aman untuk ${esc(rb)} (guru & ruang bebas) — klik untuk langsung mengisi:</small>` + (R.jam.length ? `<div class="rchips">${R.jam.map(q => `<button type="button" class="rchip" data-rh="${q.hari}" data-rj="${esc(q.jam)}">${q.hari} • Jam ${esc(q.jam)} <small>${esc(q.Mulai)}–${esc(q.Selesai)}</small></button>`).join('')}</div>${R.jamTotal > R.jam.length ? `<span class="sub">dan ${R.jamTotal - R.jam.length} jam lainnya</span>` : ''}`
     : '<div class="sub">Tidak ada jam kosong yang aman pada minggu ini. Coba ganti guru atau ruang, atau tambah jam di Data Master → Slot.</div>');
   if (R.guru.length) o += `<small>Guru lain yang bebas pada ${esc(h0)} jam ${esc(j0)} dan mengampu mapel ini — klik untuk memakai &amp; menyimpan:</small><div class="rchips">${R.guru.map(x => chip('data-rg', x.ID, esc(x.Nama), esc(x.Mapel || ''))).join('')}</div>`;
-  if (R.ruang.length) o += `<small>Ruang lain yang kosong pada jam ini — klik untuk memakai &amp; menyimpan:</small><div class="rchips">${R.ruang.map(x => chip('data-rr', x.ID, esc(x.Nama), esc(x.Jenis || ''))).join('')}</div>`;
+  if (R.ruang.length) o += `<small>Ruang bersama yang kosong pada jam ini (bukan ruang kelas milik kelas lain) — klik untuk memakai &amp; menyimpan:</small><div class="rchips">${R.ruang.map(x => chip('data-rr', x.ID, esc(x.Nama), esc(x.Jenis || ''))).join('')}</div>`;
   return o + '</div>';
 }
 const BAWAAN = [['UPC', 'Upacara Bendera'], ['SNM', 'Senam Pagi'], ['LIT', 'Literasi'], ['PRM', 'Pramuka'], ['EKS', 'Ekstrakurikuler'], ['KBK', 'Kerja Bakti'], ['SABTU', 'SABTU (Sarapan Bersama Teman Dan Guru)'], ['CERDAS', 'CERDAS (Cerita Digital Anak Sempatik)']];
+async function rapikanRuang() {         // pratinjau → terapkan: kembalikan jadwal yang memakai ruang kelas milik rombel lain ke ruang kelasnya sendiri
+  const x = await api('ruang.rapikan', { terap: false }); if (!x.success) { toast(x.message, 1); return; }
+  const d = x.data, el = document.createElement('div'); el.className = 'bg';
+  el.innerHTML = `<div class="modal" style="max-width:640px"><h2>Periksa & Rapikan Ruang</h2><p class="sub">${esc(x.message)}</p>
+  ${d.jumlah ? `<div class="tw"><table><thead><tr><th>Hari</th><th>Jam</th><th>Kelas</th><th>Mapel</th><th>Ruang sekarang</th><th>Menjadi</th></tr></thead><tbody>${d.daftar.map(u => `<tr><td>${esc(u.hari)}</td><td>${esc(u.jam)}</td><td>${esc(u.rombel)}</td><td>${esc(u.mapel)}</td><td>${esc(u.dari)}</td><td><b>${esc(u.ke)}</b></td></tr>`).join('')}</tbody></table></div><p class="sub" style="margin-top:6px">Kegiatan dan mapel berruang khusus (lab, lapangan) tidak diubah.</p>` : ''}
+  ${d.tanpaRuangKelas.length ? `<div class="err" style="background:#EEF0FF;color:#2935B2;margin-top:10px">Belum ada ruang kelas tetap untuk: <b>${esc(d.tanpaRuangKelas.join(', '))}</b>. Atur di Data Master → Rombel (atau tombol "Isi ruang kelas otomatis").</div>` : ''}
+  ${d.sisaBentrok ? `<div class="err" style="margin-top:10px">Masih ada ${d.sisaBentrok} slot dengan ruang bersama yang dipakai lebih dari satu kelas (mis. aula/lab). Ubah manual di Editor Jadwal.</div>` : ''}
+  <div class="bar" style="margin:16px 0 0">${d.jumlah ? '<button class="btn p" id="ra">Terapkan semua perbaikan</button>' : ''}<button class="btn" id="rt">Tutup</button></div></div>`;
+  document.body.appendChild(el); $('#rt').onclick = () => el.remove();
+  if ($('#ra')) $('#ra').onclick = async () => { const y = await api('ruang.rapikan', { terap: true }); toast(y.message, !y.success); if (!y.success) return; el.remove(); const jj = await api('jadwal.get'); if (jj.success) { S.j = jj.data.jadwal; S.terbit = jj.data.terbit; } shell(); };
+}
 function modalSlot(h, j, st) {
   st = st || {};
   const rb = S.sel.rombel, cur = cari(h, j, 'RombelID', rb) || {}, el = document.createElement('div'); el.className = 'bg';
   const mp = S.m.Mapel || [], pel = mp.filter(x => x.Jenis !== 'Kegiatan'), master = ub('master'), sabtu = h === 'Sabtu', khusus = ['SABTU', 'CERDAS'];
   const kg = mp.filter(x => x.Jenis === 'Kegiatan').sort((x, y) => sabtu ? (khusus.includes(y.ID) - khusus.includes(x.ID)) : 0);   // Sabtu: SABTU & CERDAS di urutan atas
-  const selM = st.mapel || cur.MapelID, selG = st.guru !== undefined ? st.guru : cur.GuruID, selR = st.ruang !== undefined ? st.ruang : cur.RuangID;
+  const selM = st.mapel || cur.MapelID, selG = st.guru !== undefined ? st.guru : cur.GuruID, selR = st.ruang !== undefined ? st.ruang : cur.RuangID;   // ruang kelas tetap dipilih otomatis di atur()
   const grup = (n, a) => a.length ? `<optgroup label="${n}">${opts(a, selM, x => x.Nama)}</optgroup>` : '';
   const miss = BAWAAN.filter(b => !mp.some(x => x.ID === b[0] && x.Jenis === 'Kegiatan')), tk = (S.m.Rombel || []).find(x => x.ID === rb);
   const gKeg = grup(sabtu ? 'Kegiatan & Ekstrakurikuler Sabtu' : 'Kegiatan (Upacara, Ekskul, dll.)', kg), gPel = grup('Mata Pelajaran', pel);
@@ -435,6 +455,8 @@ function modalSlot(h, j, st) {
   const atur = () => { const k = keg(), m = baris() || {}, n = Math.max(1, Math.min(6, parseInt(m.MaksKelas, 10) || 1));
     $('#kx').style.display = k ? '' : 'none'; $('#lg').textContent = k ? 'Pembina / Guru (opsional)' : 'Guru'; $('#lr').textContent = k ? 'Ruang (opsional, boleh dipakai bersama)' : 'Ruang';
     $('#fg').options[0].textContent = k ? '— tanpa guru —' : '— pilih guru —'; $('#fr').options[0].textContent = k ? '— tanpa ruang —' : '— pilih ruang —';
+    if (!k && !$('#fr').value && ruangInduk(rb)) $('#fr').value = ruangInduk(rb);                                  // ruang kelas tetap rombel ini
+    else if (k && !cur.ID && st.ruang === undefined && $('#fr').value === ruangInduk(rb)) $('#fr').value = '';       // kegiatan: ruang opsional, kosongkan isian otomatis
     $('#gb').style.display = master && !k ? '' : 'none'; $('#gm').value = String(n);
     $('#gi').textContent = n > 1 ? `Guru & ruang yang sama boleh dipakai sampai ${n} kelas pada jam yang sama; jam bersamaan dihitung 1× pada beban guru.` : 'Normal: satu guru/ruang hanya untuk satu kelas pada satu jam. Pilih 2–6 untuk PJOK atau kelas gabungan.'; };
   $('#fm').onchange = atur; atur();
@@ -449,8 +471,16 @@ function modalSlot(h, j, st) {
       let k = `<div class="err">⚠ ${esc(x.message)}</div>`;
       if (x.saran) k += master ? `<div class="err" style="background:#EEF0FF;color:#2935B2">Guru yang sama mengajar beberapa kelas pada jam yang sama (mis. PJOK)? <button class="btn p" id="gz" type="button">Izinkan sampai ${x.saran.maks} kelas bersamaan & simpan ulang</button></div>`
         : '<div class="err" style="background:#EEF0FF;color:#2935B2">Minta Admin menaikkan "Maks. kelas bersamaan" untuk mapel ini di Data Master → Mapel.</div>';
+      const mine = ruangInduk(rb); let fix = '';
+      if (x.code === 409) (x.detail || []).filter(q => q.jenis === 'ruang' && q.rombel !== rb).forEach(q => { const hm = ruangInduk(q.rombel);
+        if (q.ruangId === $('#fr').value && q.ruangId === mine && hm && hm !== q.ruangId) fix += `<button type="button" class="rchip" data-rfix="${esc(q.rombel)}" data-rm="${esc(q.mapelId)}" data-rg2="${esc(q.guruId)}" data-rr2="${esc(hm)}">Pindahkan ${esc(q.rombel)} ke ${esc(nm('Ruang', hm))} &amp; simpan ulang</button>`; });
+      if (x.code === 409 && mine && $('#fr').value !== mine && /Ruang .* sudah/.test(x.message)) fix += `<button type="button" class="rchip" data-rown="${esc(mine)}">Pakai ${esc(nm('Ruang', mine))} (ruang kelas ${esc(rb)}) &amp; simpan</button>`;
+      if (fix) k += `<div class="err" style="background:#EEF0FF;color:#2935B2">Penyebab: ruang kelas sedang dipakai kelas lain. Perbaiki dengan satu klik:<div class="rchips" style="margin-top:6px">${fix}</div></div>`;
       if (x.code === 409) k += rekomHtml(rb, h, j, $('#fm').value, $('#fg').value, $('#fr').value, x.message);
       $('#fe').innerHTML = k;
+      document.querySelectorAll('#fe [data-rfix]').forEach(b => b.onclick = async () => { const y = await api('jadwal.simpan', { hari: h, jam: j, rombelId: b.dataset.rfix, mapelId: b.dataset.rm, guruId: b.dataset.rg2, ruangId: b.dataset.rr2 });
+        if (!y.success) { $('#fe').innerHTML = `<div class="err">⚠ ${esc(b.dataset.rfix)}: ${esc(y.message)}</div>`; return; } toast(b.dataset.rfix + ' dipindah ke ruang kelasnya sendiri.'); kirim(extra); });
+      document.querySelectorAll('#fe [data-rown]').forEach(b => b.onclick = () => { $('#fr').value = b.dataset.rown; kirim({}); });
       document.querySelectorAll('#fe [data-rh]').forEach(b => b.onclick = () => kirim({ hari: b.dataset.rh, jam: b.dataset.rj }));
       document.querySelectorAll('#fe [data-rg]').forEach(b => b.onclick = () => { $('#fg').value = b.dataset.rg; kirim({}); });
       document.querySelectorAll('#fe [data-rr]').forEach(b => b.onclick = () => { $('#fr').value = b.dataset.rr; kirim({}); });
@@ -474,27 +504,29 @@ function ringkasSlotHtml() {               // cek cepat: urutan jam & istirahat 
 function master() {
   const t = S.tab, F = FIELDS[t], rid = r => r.ID + (t === 'Slot' ? '|' + (r.Hari || 'Semua') : '');
   const rows = (S.m[t] || []).slice(); if (t === 'Slot') rows.sort((a, b) => (a.Tipe === 'Istirahat') - (b.Tipe === 'Istirahat') || String(a.ID).localeCompare(String(b.ID), 'id', { numeric: true }) || (a.Hari || 'Semua').localeCompare(b.Hari || 'Semua'));
-  const tampil = (r, f) => f === 'MaksKelas' ? (r.MaksKelas || '1') : f === 'Hari' ? (r.Hari || 'Semua') : (f === 'Tipe' && r.Tipe === 'Istirahat' ? '☕ Istirahat' : r[f]);
+  const tampil = (r, f) => f === 'RuangID' && t === 'Rombel' ? (r.RuangID ? nm('Ruang', r.RuangID) : (ruangInduk(r.ID) ? nm('Ruang', ruangInduk(r.ID)) + ' (otomatis)' : '–')) : f === 'MaksKelas' ? (r.MaksKelas || '1') : f === 'Hari' ? (r.Hari || 'Semua') : (f === 'Tipe' && r.Tipe === 'Istirahat' ? '☕ Istirahat' : r[f]);
   $('#pg').innerHTML = `<div class="card"><div class="top" style="margin-bottom:10px"><h2>Data Master</h2>${ub('master') ? '<span><button class="btn" id="goimp">⬆ Impor Excel</button> <button class="btn p" id="add">＋ Tambah</button></span>' : ''}</div>
   <div class="tabs">${Object.keys(FIELDS).map(k => `<button data-t="${k}" class="${t === k ? 'on' : ''}">${k}</button>`).join('')}</div>
   ${t === 'Mapel' ? '<p class="sub" style="margin-bottom:10px"><b>Jenis Kegiatan</b> (mis. Upacara Bendera, Ekskul): guru dan ruang opsional, tidak ikut deteksi bentrok maupun hitungan beban mengajar, dan bisa diterapkan ke semua kelas sekaligus dari Editor Jadwal. <b>Maks Kelas Bersamaan</b> (2–6) khusus mapel seperti PJOK: guru dan ruang yang sama boleh dipakai beberapa kelas pada jam yang sama.' + (ub('master') ? ' <button class="btn" id="kbw">＋ Tambahkan Kegiatan Bawaan</button>' : '') + '</p>' : ''}
   ${t === 'Slot' ? '<p class="sub" style="margin-bottom:10px"><b>Jam pelajaran:</b> Tipe Belajar, ID = nomor jam (mis. 9). <b>Khusus satu hari:</b> isi kolom Hari (mis. Senin untuk jam ke-9; kosong/Semua = berlaku setiap hari). <b>Istirahat:</b> Tipe Istirahat, ID bebas (mis. IST1), kolom Setelah = jam ke-berapa istirahat dimulai.</p>' : ''}
+  ${t === 'Rombel' ? '<p class="sub" style="margin-bottom:10px"><b>Ruang kelas tetap</b> otomatis dipilih di Editor Jadwal, dan ruang kelas milik kelas lain tidak pernah disarankan sebagai ruang pengganti.' + (ub('master') ? ' <button class="btn" id="kar">Isi ruang kelas otomatis dari nama ruang</button>' : '') + '</p>' : ''}
   ${t === 'Slot' ? ringkasSlotHtml() : ''}
-  <div class="tw"><table><thead><tr>${F.map(f => `<th>${f === 'MaksKelas' ? 'Maks Kelas Bersamaan' : f}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r => `<tr>${F.map(f => `<td>${esc(tampil(r, f))}</td>`).join('')}<td style="white-space:nowrap">${ub('master') ? `<button class="btn" data-e="${esc(rid(r))}">Ubah</button> <button class="btn d" data-x="${esc(rid(r))}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="sub">Belum ada data.</td></tr>'}</tbody></table></div></div>`;
+  <div class="tw"><table><thead><tr>${F.map(f => `<th>${f === 'MaksKelas' ? 'Maks Kelas Bersamaan' : f === 'RuangID' ? 'Ruang Kelas' : f}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r => `<tr>${F.map(f => `<td>${esc(tampil(r, f))}</td>`).join('')}<td style="white-space:nowrap">${ub('master') ? `<button class="btn" data-e="${esc(rid(r))}">Ubah</button> <button class="btn d" data-x="${esc(rid(r))}">Hapus</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="sub">Belum ada data.</td></tr>'}</tbody></table></div></div>`;
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { S.tab = b.dataset.t; master(); });
   if ($('#goimp')) $('#goimp').onclick = () => { S.page = 'impor'; shell(); };
   if ($('#add')) $('#add').onclick = () => formMaster(t, t === 'Slot' ? { Tipe: 'Belajar', Hari: 'Semua' } : t === 'Mapel' ? { Jenis: 'Pelajaran', MaksKelas: '1' } : {}, true);
+  if ($('#kar')) $('#kar').onclick = async () => { const x = await api('rombel.autoRuang'); toast(x.message, !x.success); if (x.success) { await segarMaster(); master(); } };
   if ($('#kbw')) $('#kbw').onclick = async () => { const x = await api('master.kegiatanBawaan'); toast(x.message, !x.success); if (x.success) { await segarMaster(); master(); } };
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => formMaster(t, rows.find(x => rid(x) === b.dataset.e), false));
   document.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!confirm('Hapus data ini?')) return; const r = rows.find(x => rid(x) === b.dataset.x);
     const x = await api('master.hapus', { tabel: t, id: r.ID, hari: r.Hari || 'Semua' }); toast(x.message, !x.success); if (x.success) { await segarMaster(); master(); } });
 }
 function formMaster(t, row, baru, sesudah) {
-  const el = document.createElement('div'), OPSI = t === 'Slot' ? { Tipe: ['Belajar', 'Istirahat'], Hari: ['Semua'].concat(HARI) } : t === 'Mapel' ? { Jenis: ['Pelajaran', 'Kegiatan'] } : {};
+  const el = document.createElement('div'), OPSI = t === 'Slot' ? { Tipe: ['Belajar', 'Istirahat'], Hari: ['Semua'].concat(HARI) } : t === 'Mapel' ? { Jenis: ['Pelajaran', 'Kegiatan'] } : t === 'Rombel' ? { RuangID: [['', '— otomatis dari nama ruang —']].concat((S.m.Ruang || []).map(r => [r.ID, r.Nama])) } : {};
   el.className = 'bg';
   const kunci = f => !baru && (f === 'ID' || (t === 'Slot' && f === 'Hari'));
-  el.innerHTML = `<div class="modal"><h2>${baru ? 'Tambah' : 'Ubah'} ${t}</h2>${FIELDS[t].map(f => OPSI[f] ? `<label>${f}</label><select data-f="${f}"${kunci(f) ? ' disabled' : ''}>${OPSI[f].map(o => `<option${(row[f] || OPSI[f][0]) === o ? ' selected' : ''}>${o}</option>`).join('')}</select>`
-    : `<label>${f === 'MaksKelas' ? 'Maks. kelas bersamaan' : f}${t === 'Slot' && f === 'Setelah' ? ' <span class="sub">(khusus Istirahat: jam ke-berapa)</span>' : ''}${f === 'MaksKelas' ? ' <span class="sub">(1 = normal; 2–6 untuk PJOK / kelas gabungan: guru & ruang yang sama dipakai beberapa kelas di jam yang sama)</span>' : ''}</label><input data-f="${f}" value="${esc(row[f])}"${kunci(f) ? ' readonly' : ''}${t === 'Slot' && /Mulai|Selesai/.test(f) ? ' placeholder="HH:MM"' : ''}>`).join('')}<div id="fe"></div>
+  el.innerHTML = `<div class="modal"><h2>${baru ? 'Tambah' : 'Ubah'} ${t}</h2>${FIELDS[t].map(f => OPSI[f] ? `<label>${f}</label><select data-f="${f}"${kunci(f) ? ' disabled' : ''}>${OPSI[f].map(o => { const v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o; return `<option value="${esc(v)}"${(row[f] || (Array.isArray(OPSI[f][0]) ? OPSI[f][0][0] : OPSI[f][0])) === v ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`
+    : `<label>${f === 'MaksKelas' ? 'Maks. kelas bersamaan' : f === 'RuangID' ? 'Ruang kelas tetap' : f}${t === 'Slot' && f === 'Setelah' ? ' <span class="sub">(khusus Istirahat: jam ke-berapa)</span>' : ''}${f === 'MaksKelas' ? ' <span class="sub">(1 = normal; 2–6 untuk PJOK / kelas gabungan: guru & ruang yang sama dipakai beberapa kelas di jam yang sama)</span>' : ''}</label><input data-f="${f}" value="${esc(row[f])}"${kunci(f) ? ' readonly' : ''}${t === 'Slot' && /Mulai|Selesai/.test(f) ? ' placeholder="HH:MM"' : ''}>`).join('')}<div id="fe"></div>
   <div class="bar" style="margin:16px 0 0"><button class="btn p" id="ok">Simpan</button><button class="btn" id="bt">Batal</button></div></div>`;
   document.body.appendChild(el); $('#bt').onclick = () => el.remove();
   $('#ok').onclick = async () => { const d = {}; el.querySelectorAll('[data-f]').forEach(i => d[i.dataset.f] = i.value);
@@ -664,13 +696,51 @@ async function crmBlast() {
   document.querySelectorAll('[data-bs]').forEach(b => b.onclick = async () => { const r = await api('blast.stop', { id: b.dataset.bs }); toast(r.message, !r.success); crmBlast(); });
 }
 
-// ---------- Impor Excel (Guru, Mapel, Ruang, Rombel, Slot) ----------
+// ---------- Pengguna & Login (Admin, Kepala Sekolah, Guru, Siswa) ----------
+async function pengguna() {
+  $('#pg').innerHTML = '<div class="card"><p class="sub">Memuat pengguna…</p></div>';
+  const x = await api('pengguna.list'); if (!x.success) { $('#pg').innerHTML = `<div class="err">${esc(x.message)}</div>`; return; }
+  const D = Object.assign({ rows: [], guru: [], rombel: [], domainGuru: '', domainSiswa: '' }, x.data || {}), ROLE = { ADMIN: 'Admin', KEPSEK: 'Kepala Sekolah', GURU: 'Guru', SISWA: 'Siswa / Orang Tua' }, KLS = { ADMIN: 'info', KEPSEK: 'warn', GURU: 'ok', SISWA: '' };
+  const f = S.pf = S.pf || { cari: '', peran: '' }, hit = r => D.rows.filter(u => u.Peran === r && u.Aktif === 'YA').length;
+  const ref = u => u.Peran === 'GURU' ? (u.RefID ? esc((D.guru.find(g => g.ID === u.RefID) || {}).Nama || u.RefID) : '<span class="pill bad">Belum terhubung ke data guru</span>') : u.Peran === 'SISWA' ? (u.RefID ? 'Kelas ' + esc(u.RefID) : '<span class="sub">semua kelas (pilih sendiri)</span>') : '<span class="sub">–</span>';
+  const rows = D.rows.filter(u => (!f.peran || u.Peran === f.peran) && (!f.cari || (u.Email + ' ' + u.Nama).toLowerCase().includes(f.cari.toLowerCase())));
+  $('#pg').innerHTML = `<div class="top"><div><h1 style="font-size:20px">Pengguna & Login</h1><span class="sub">Siapa yang boleh masuk dengan akun Google sekolah, dan sebagai apa.</span></div></div>
+  <div class="stats"><div class="stat"><small>Admin aktif</small><div>${hit('ADMIN')}</div></div><div class="stat"><small>Kepala Sekolah</small><div>${hit('KEPSEK')}</div></div><div class="stat"><small>Guru</small><div>${hit('GURU')}</div></div><div class="stat"><small>Siswa</small><div>${hit('SISWA')}</div></div><div class="stat"><small>Nonaktif</small><div>${D.rows.filter(u => u.Aktif !== 'YA').length}</div></div></div>
+  <div class="card"><h2>Pendaftaran otomatis per domain email sekolah <span class="sub">(opsional)</span></h2><p class="sub" style="margin:6px 0 10px">Akun Google dengan domain di bawah ini langsung bisa masuk tanpa didaftarkan satu per satu, dan otomatis tercatat di daftar. Guru dihubungkan ke data guru lewat email. Domain publik (gmail.com dll.) tidak diizinkan; akun yang sudah ada atau dinonaktifkan tetap mengikuti daftar.</p>
+  <div class="bar" style="align-items:flex-end"><div><label>Domain email Guru</label><input id="dg" placeholder="guru.sekolah.sch.id" value="${esc(D.domainGuru)}"></div><div><label>Domain email Siswa</label><input id="ds" placeholder="siswa.sekolah.sch.id" value="${esc(D.domainSiswa)}"></div><button class="btn p" id="dsv">Simpan</button></div></div>
+  <div class="card"><div class="bar"><input id="pc" placeholder="Cari email atau nama…" value="${esc(f.cari)}"><select id="pp"><option value="">Semua peran</option>${Object.keys(ROLE).map(k => `<option value="${k}"${f.peran === k ? ' selected' : ''}>${ROLE[k]}</option>`).join('')}</select>
+  <button class="btn p" id="pa">＋ Tambah Pengguna</button><button class="btn" id="pd">Buat Akun dari Data Guru</button><button class="btn" id="pi">⬆ Impor Excel</button><button class="btn" id="ps">↻ Segarkan Data dari Sheets</button></div>
+  <div class="tw"><table><thead><tr><th>Email</th><th>Nama</th><th>Peran</th><th>Terhubung ke</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(u => `<tr><td>${esc(u.Email)}</td><td><b>${esc(u.Nama)}</b></td><td><span class="pill ${KLS[u.Peran] || 'bad'}">${esc(ROLE[u.Peran] || u.PeranAsli || '?')}</span></td><td>${ref(u)}</td><td><span class="pill ${u.Aktif === 'YA' ? 'ok' : 'bad'}">${u.Aktif === 'YA' ? 'Aktif' : 'Nonaktif'}</span></td><td style="white-space:nowrap"><button class="btn" data-pe="${esc(u.Email)}">Ubah</button> <button class="btn d" data-px="${esc(u.Email)}">Hapus</button></td></tr>`).join('') || '<tr><td colspan="6" class="sub">Belum ada pengguna yang cocok.</td></tr>'}</tbody></table></div>
+  <p class="sub" style="margin-top:8px">Akses darurat (nama pengguna & sandi) tetap tersedia di halaman login dan tidak bergantung pada daftar ini.</p></div>`;
+  let tm; $('#pc').oninput = e => { f.cari = e.target.value; clearTimeout(tm); tm = setTimeout(pengguna, 300); }; $('#pp').onchange = e => { f.peran = e.target.value; pengguna(); };
+  $('#dsv').onclick = async () => { const r = await api('pengguna.domain', { guru: $('#dg').value, siswa: $('#ds').value }); toast(r.message, !r.success); };
+  $('#pd').onclick = async () => { const r = await api('pengguna.dariGuru'); toast(r.message, !r.success); if (r.success) pengguna(); };
+  $('#pi').onclick = () => { S.page = 'impor'; shell(); };
+  $('#ps').onclick = async () => { const r = await api('sistem.segarkan'); await segarMaster(); toast(r.message, !r.success); };
+  document.querySelectorAll('[data-px]').forEach(b => b.onclick = async () => { if (!confirm('Hapus pengguna ' + b.dataset.px + '? Sesinya langsung berakhir.')) return; const r = await api('pengguna.hapus', { email: b.dataset.px }); toast(r.message, !r.success); if (r.success) pengguna(); });
+  const form = u => { const baru = !u, el = document.createElement('div'); el.className = 'bg', u = u || { Peran: 'GURU', Aktif: 'YA' };
+    el.innerHTML = `<div class="modal"><h2>${baru ? 'Tambah' : 'Ubah'} Pengguna</h2><label>Email akun Google</label><input id="fe1" value="${esc(u.Email || '')}"${baru ? '' : ' readonly'} placeholder="nama@guru.sekolah.sch.id"><label>Nama</label><input id="fn" value="${esc(u.Nama || '')}">
+    <label>Peran</label><select id="fp">${Object.keys(ROLE).map(k => `<option value="${k}"${u.Peran === k ? ' selected' : ''}>${ROLE[k]}</option>`).join('')}</select><label id="fl">Terhubung ke</label><select id="fr1"></select>
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fa1" style="width:auto"${u.Aktif === 'YA' ? ' checked' : ''}> Aktif (boleh masuk)</label><div id="fe"></div><div class="bar" style="margin:16px 0 0"><button class="btn p" id="fo">Simpan</button><button class="btn" id="fb1">Batal</button></div></div>`;
+    document.body.appendChild(el);
+    const isiRef = () => { const pr = $('#fp').value, sel = $('#fr1'); if (pr === 'GURU') { sel.disabled = false; sel.innerHTML = '<option value="">— otomatis dari email —</option>' + D.guru.map(g => `<option value="${esc(g.ID)}"${u.RefID === g.ID ? ' selected' : ''}>${esc(g.Nama)}</option>`).join(''); $('#fl').textContent = 'Guru yang dimaksud'; }
+      else if (pr === 'SISWA') { sel.disabled = false; sel.innerHTML = '<option value="">— semua kelas —</option>' + D.rombel.map(r => `<option${u.RefID === r ? ' selected' : ''}>${esc(r)}</option>`).join(''); $('#fl').textContent = 'Kelas'; }
+      else { sel.disabled = true; sel.innerHTML = '<option value="">–</option>'; $('#fl').textContent = 'Terhubung ke'; } };
+    $('#fp').onchange = isiRef; isiRef(); $('#fb1').onclick = () => el.remove();
+    $('#fo').onclick = async () => { const r = await api('pengguna.simpan', { row: { Email: $('#fe1').value, Nama: $('#fn').value, Peran: $('#fp').value, Aktif: $('#fa1').checked ? 'YA' : 'TIDAK', RefID: $('#fr1').value } });
+      if (!r.success) { $('#fe').innerHTML = `<div class="err">⚠ ${esc(r.message)}</div>`; return; } el.remove(); toast(r.message); pengguna(); }; };
+  $('#pa').onclick = () => form(null);
+  document.querySelectorAll('[data-pe]').forEach(b => b.onclick = () => form(D.rows.find(u => u.Email === b.dataset.pe)));
+}
+
+// ---------- Impor Excel (Guru, Mapel, Ruang, Rombel, Slot, Pengguna) ----------
 const ALIAS = {
   Guru: { ID: ['id', 'kode', 'kodeguru', 'idguru'], Nama: ['nama', 'namaguru'], Mapel: ['mapel', 'matapelajaran', 'pelajaran'], BatasJam: ['batasjam', 'jammaks', 'maxjam', 'bebanjam'], Status: ['status'], NoHP: ['nohp', 'hp', 'telepon', 'wa', 'whatsapp', 'nowa', 'nomorhp'], Email: ['email', 'surel'] },
   Mapel: { ID: ['id', 'kode', 'kodemapel'], Nama: ['nama', 'namamapel', 'mapel'], Tingkat: ['tingkat', 'kelas'], JamPerMinggu: ['jamperminggu', 'jam', 'jp'], RuangKhusus: ['ruangkhusus', 'ruang'], Jenis: ['jenis', 'kategori'], MaksKelas: ['makskelas', 'maksimalkelas', 'kelasbersamaan', 'paralel'] },
   Ruang: { ID: ['id', 'kode', 'koderuang'], Nama: ['nama', 'namaruang'], Jenis: ['jenis', 'tipe'], Kapasitas: ['kapasitas', 'daya'] },
-  Rombel: { ID: ['id', 'kode', 'rombel', 'kelas', 'namakelas'], Tingkat: ['tingkat'], WaliKelas: ['walikelas', 'wali'] },
-  Slot: { ID: ['id', 'jamke', 'jam', 'kode'], Mulai: ['mulai', 'jammulai', 'awal'], Selesai: ['selesai', 'jamselesai', 'akhir'], Tipe: ['tipe', 'jenis'], Hari: ['hari'], Setelah: ['setelah', 'setelahjam'] }
+  Rombel: { ID: ['id', 'kode', 'rombel', 'kelas', 'namakelas'], Tingkat: ['tingkat'], WaliKelas: ['walikelas', 'wali'], RuangID: ['ruangid', 'ruang', 'ruangkelas', 'ruanginduk'] },
+  Slot: { ID: ['id', 'jamke', 'jam', 'kode'], Mulai: ['mulai', 'jammulai', 'awal'], Selesai: ['selesai', 'jamselesai', 'akhir'], Tipe: ['tipe', 'jenis'], Hari: ['hari'], Setelah: ['setelah', 'setelahjam'] },
+  Pengguna: { Email: ['email', 'surel', 'akungoogle', 'emailgoogle'], Nama: ['nama', 'namalengkap'], Peran: ['peran', 'role', 'jabatan', 'level'], Aktif: ['aktif', 'status'], RefID: ['refid', 'ref', 'referensi', 'idguru', 'kodeguru', 'rombel', 'kelas'] }
 };
 const normH = v => String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, '');
 function jamStr(v) {                       // pecahan hari Excel (0.3125) → 07:30; 07:30:00 → 07:30
@@ -686,7 +756,7 @@ function bacaExcel(wb) {
     const aoa = XLSX.utils.sheet_to_json(wb.Sheets[nama], { header: 1, raw: false, defval: '' });
     if (!aoa.length) { out[t] = { rows: [], galat: 'Sheet kosong.' }; return; }
     const peta = {}; aoa[0].forEach((h, i) => { const nh = normH(h), f = Object.keys(ALIAS[t]).find(f => !Object.values(peta).includes(f) && ALIAS[t][f].includes(nh)); if (f) peta[i] = f; });
-    if (!Object.values(peta).includes('ID')) { out[t] = { rows: [], galat: 'Kolom ID/Kode tidak ditemukan pada baris judul.' }; return; }
+    const kunci = t === 'Pengguna' ? 'Email' : 'ID'; if (!Object.values(peta).includes(kunci)) { out[t] = { rows: [], galat: 'Kolom ' + (kunci === 'ID' ? 'ID/Kode' : 'Email') + ' tidak ditemukan pada baris judul.' }; return; }
     const rows = [];
     aoa.slice(1).forEach((r, n) => { if (r.every(c => String(c).trim() === '')) return; const o = { _baris: n + 2 }; Object.keys(peta).forEach(i => { o[peta[i]] = /^(Mulai|Selesai)$/.test(peta[i]) ? jamStr(r[i]) : r[i]; }); rows.push(o); });
     out[t] = { rows, kolom: Object.values(peta) };
@@ -698,12 +768,13 @@ function unduhTemplate() {
   const wb = XLSX.utils.book_new(), sh = a => XLSX.utils.aoa_to_sheet(a);
   XLSX.utils.book_append_sheet(wb, sh([['PETUNJUK PENGISIAN'], ['1. Jangan mengubah nama sheet maupun judul kolom pada baris pertama.'], ['2. Satu baris = satu data. Kolom ID wajib dan unik (pada Slot: kombinasi ID + Hari).'], ['3. Sel kosong tidak menimpa data yang sudah ada di aplikasi.'],
     ['4. Nomor HP boleh 0812…, 62812…, atau 812…. Jam ditulis HH:MM, contoh 07:30.'], ['5. Slot: Tipe = Belajar atau Istirahat; Hari = Semua atau Senin…Sabtu; untuk Istirahat isi Setelah (jam ke-berapa).'],
-    ['6. Mapel: Jenis = Pelajaran atau Kegiatan (Kegiatan: Upacara, Ekskul; guru dan ruang opsional).'], ['7. Sheet yang tidak diisi akan dilewati.']]), 'Petunjuk');
+    ['6. Mapel: Jenis = Pelajaran atau Kegiatan (Kegiatan: Upacara, Ekskul; guru dan ruang opsional).'], ['7. Sheet Pengguna: Peran = ADMIN, KEPSEK, GURU, atau SISWA; RefID = ID guru (untuk GURU) atau ID rombel (untuk SISWA); Aktif = YA/TIDAK. Admin terakhir tidak bisa diubah menjadi nonaktif.'], ['8. Sheet yang tidak diisi akan dilewati.']]), 'Petunjuk');
   [['Guru', [['ID', 'Nama', 'Mapel', 'BatasJam', 'Status', 'NoHP', 'Email'], ['GRU-001', 'Budi Santoso, S.Pd', 'Matematika', '24', 'Aktif', '081234567890', 'budi@sekolah.sch.id'], ['GRU-002', 'Siti Aminah, M.Pd', 'Bahasa Indonesia', '22', 'Aktif', '', '']]],
    ['Mapel', [['ID', 'Nama', 'Tingkat', 'JamPerMinggu', 'RuangKhusus', 'Jenis', 'MaksKelas'], ['MTK', 'Matematika', 'VII', '5', '', 'Pelajaran', '1'], ['PJOK', 'Pendidikan Jasmani, Olahraga, dan Kesehatan', 'VII', '3', 'Lapangan', 'Pelajaran', '3'], ['UPC', 'Upacara Bendera', 'Semua', '1', '', 'Kegiatan', '1']]],
    ['Ruang', [['ID', 'Nama', 'Jenis', 'Kapasitas'], ['R101', 'Ruang 101', 'Kelas', '32'], ['LAP', 'Lapangan', 'Lapangan', '500']]],
-   ['Rombel', [['ID', 'Tingkat', 'WaliKelas'], ['VII-A', 'VII', 'Ibu Sari Dewi'], ['VII-B', 'VII', 'Bpk. Hendra']]],
-   ['Slot', [['ID', 'Mulai', 'Selesai', 'Tipe', 'Hari', 'Setelah'], ['1', '07:00', '07:45', 'Belajar', 'Semua', ''], ['2', '07:45', '08:30', 'Belajar', 'Semua', ''], ['3', '08:30', '09:15', 'Belajar', 'Semua', ''], ['IST1', '09:15', '09:35', 'Istirahat', 'Semua', '3'], ['9', '14:00', '14:45', 'Belajar', 'Senin', '']]]
+   ['Rombel', [['ID', 'Tingkat', 'WaliKelas', 'RuangID'], ['VII-A', 'VII', 'Ibu Sari Dewi', 'R101'], ['VII-B', 'VII', 'Bpk. Hendra', '']]],
+   ['Slot', [['ID', 'Mulai', 'Selesai', 'Tipe', 'Hari', 'Setelah'], ['1', '07:00', '07:45', 'Belajar', 'Semua', ''], ['2', '07:45', '08:30', 'Belajar', 'Semua', ''], ['3', '08:30', '09:15', 'Belajar', 'Semua', ''], ['IST1', '09:15', '09:35', 'Istirahat', 'Semua', '3'], ['9', '14:00', '14:45', 'Belajar', 'Senin', '']]],
+   ['Pengguna', [['Email', 'Nama', 'Peran', 'Aktif', 'RefID'], ['admin@sekolah.sch.id', 'Admin Kurikulum', 'ADMIN', 'YA', ''], ['budi@guru.sekolah.sch.id', 'Budi Santoso, S.Pd', 'GURU', 'YA', 'GRU-001'], ['ani@siswa.sekolah.sch.id', 'Ani', 'SISWA', 'YA', 'VII-A']]]
   ].forEach(x => XLSX.utils.book_append_sheet(wb, sh(x[1]), x[0]));
   const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = 'Template_Data_Glory_Schedule.xlsx'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
@@ -727,7 +798,7 @@ async function impor() {
     const f = e.target.files[0]; if (!f) return;
     if (!window.XLSX) return toast('Pustaka Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman.', 1);
     let wb; try { const buf = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsArrayBuffer(f); }); wb = XLSX.read(buf, { type: 'array' }); } catch (x) { return toast('File Excel tidak dapat dibaca.', 1); }
-    S.xl = bacaExcel(wb); const T = ['Guru', 'Mapel', 'Ruang', 'Rombel', 'Slot'];
+    S.xl = bacaExcel(wb); const T = ['Guru', 'Mapel', 'Ruang', 'Rombel', 'Slot', 'Pengguna'];
     $('#ip').style.display = 'none';
     if (!T.some(t => S.xl[t])) { $('#ir').innerHTML = '<div class="err">Tidak ada sheet bernama Guru, Mapel, Ruang, Rombel, atau Slot. Gunakan template agar nama sheet sesuai.</div>'; return; }
     $('#ir').innerHTML = `<div class="tw" style="margin-top:12px"><table><thead><tr><th>Sheet</th><th>Baris data</th><th>Kolom dikenali</th></tr></thead><tbody>${T.map(t => { const x = S.xl[t];
@@ -735,10 +806,14 @@ async function impor() {
         : `<tr><td><label style="margin:0"><input type="checkbox" data-xt="${t}" checked style="width:auto"> <b>${t}</b></label></td><td>${x.rows.length}</td><td class="sub">${esc(x.kolom.join(', '))}</td></tr>`; }).join('')}</tbody></table></div>
       <div class="bar" style="margin-top:12px"><button class="btn" id="xp">🔍 Pratinjau (tidak mengubah data)</button><button class="btn p" id="xa" disabled>Terapkan Impor</button></div><div id="ih"></div>`;
     const payload = () => { const d = {}; document.querySelectorAll('[data-xt]').forEach(c => { if (c.checked) d[c.dataset.xt] = S.xl[c.dataset.xt].rows; }); return d; };
-    $('#xp').onclick = async () => { const d = payload(); if (!Object.keys(d).length) return toast('Pilih minimal satu sheet.', 1); const x = await api('impor.excel', { terap: false, data: d }); $('#xa').disabled = true;
+    const kirimImpor = async terap => { const d = payload(), dp = d.Pengguna; delete d.Pengguna; const hasil = {};      // Pengguna lewat jalur khusus (hanya Admin)
+      if (Object.keys(d).length) { const a = await api('impor.excel', { terap, data: d }); if (!a.success) return a; Object.assign(hasil, a.data.hasil); }
+      if (dp) { const b = await api('pengguna.impor', { terap, rows: dp }); if (!b.success) return b; Object.assign(hasil, b.data.hasil); }
+      return { success: true, data: { hasil, terap } }; };
+    $('#xp').onclick = async () => { const d = payload(); if (!Object.keys(d).length) return toast('Pilih minimal satu sheet.', 1); const x = await kirimImpor(false); $('#xa').disabled = true;
       if (!x.success) { $('#ih').innerHTML = `<div class="err">⚠ ${esc(x.message)}</div>`; return; } $('#ih').innerHTML = hasilImpor(x.data.hasil, false);
       $('#xa').disabled = !Object.values(x.data.hasil).some(v => (v.baru || 0) + (v.ubah || 0) > 0); if ($('#xa').disabled) toast('Tidak ada perubahan: semua data sudah sama atau tidak valid.'); };
-    $('#xa').onclick = async () => { const d = payload(); if (!confirm('Terapkan impor sekarang? Data dengan ID sama akan diperbarui, baris bermasalah dilewati.')) return; const x = await api('impor.excel', { terap: true, data: d });
+    $('#xa').onclick = async () => { const d = payload(); if (!confirm('Terapkan impor sekarang? Data dengan ID sama akan diperbarui, baris bermasalah dilewati.')) return; const x = await kirimImpor(true);
       if (!x.success) { $('#ih').innerHTML = `<div class="err">⚠ ${esc(x.message)}</div>`; return; } $('#ih').innerHTML = hasilImpor(x.data.hasil, true); $('#xa').disabled = true; await segarMaster(); toast('Impor selesai.'); };
   };
 }
